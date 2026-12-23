@@ -5,7 +5,12 @@ const { serializeBook } = require('../utils/serialize');
 const { validateBookFields, validateBorrower, validateDays } = require('../utils/validate');
 const { computeDueDate, computeLateDays, computeFine } = require('../utils/fine');
 
+const { requireAuth, optionalAuth } = require('../middleware/auth');
+
 const router = express.Router();
+
+// GET is public (borrower data is stripped); every write needs a valid token.
+router.use((req, res, next) => (req.method === 'GET' ? optionalAuth : requireAuth)(req, res, next));
 
 const badId = (id) => !mongoose.isValidObjectId(id);
 const serverError = (res, err) => {
@@ -17,7 +22,7 @@ const serverError = (res, err) => {
 router.get('/', async (req, res) => {
   try {
     const books = await Book.find().sort({ createdAt: -1 });
-    res.status(200).json(books.map((b) => serializeBook(b)));
+    res.status(200).json(books.map((b) => serializeBook(b, req.isAdmin)));
   } catch (err) {
     serverError(res, err);
   }
@@ -29,7 +34,7 @@ router.get('/:id', async (req, res) => {
     if (badId(req.params.id)) return res.status(400).json({ message: 'Invalid book id' });
     const book = await Book.findById(req.params.id);
     if (!book) return res.status(404).json({ message: 'Book not found' });
-    res.status(200).json(serializeBook(book));
+    res.status(200).json(serializeBook(book, req.isAdmin));
   } catch (err) {
     serverError(res, err);
   }
@@ -41,7 +46,7 @@ router.post('/', async (req, res) => {
     const { errors, data } = validateBookFields(req.body);
     if (errors.length) return res.status(400).json({ message: errors.join('. ') });
     const book = await Book.create(data);
-    res.status(201).json(serializeBook(book));
+    res.status(201).json(serializeBook(book, req.isAdmin));
   } catch (err) {
     serverError(res, err);
   }
@@ -57,7 +62,7 @@ router.put('/:id', async (req, res) => {
     if (!book) return res.status(404).json({ message: 'Book not found' });
     Object.assign(book, data);
     await book.save();
-    res.status(200).json(serializeBook(book));
+    res.status(200).json(serializeBook(book, req.isAdmin));
   } catch (err) {
     serverError(res, err);
   }
@@ -119,7 +124,7 @@ router.patch('/:id/issue', async (req, res) => {
       dueDate: computeDueDate(now, d.days),
     });
     await book.save();
-    res.status(200).json(serializeBook(book, now));
+    res.status(200).json(serializeBook(book, true, now));
   } catch (err) {
     serverError(res, err);
   }
@@ -138,7 +143,7 @@ router.patch('/:id/extend', async (req, res) => {
     const slip = buildSlip(book, 'Extended', now);
     book.dueDate = computeDueDate(now, d.days);
     await book.save();
-    res.status(200).json({ ...serializeBook(book, now), slip });
+    res.status(200).json({ ...serializeBook(book, true, now), slip });
   } catch (err) {
     serverError(res, err);
   }
@@ -159,7 +164,7 @@ router.patch('/:id/return', async (req, res) => {
     book.issuedAt = undefined;
     book.dueDate = undefined;
     await book.save();
-    res.status(200).json({ ...serializeBook(book, now), slip });
+    res.status(200).json({ ...serializeBook(book, true, now), slip });
   } catch (err) {
     serverError(res, err);
   }
@@ -176,7 +181,7 @@ router.patch('/:id/borrower', async (req, res) => {
     if (book.isAvailable) return res.status(400).json({ message: 'Book is not issued' });
     Object.assign(book, b.data);
     await book.save();
-    res.status(200).json(serializeBook(book));
+    res.status(200).json(serializeBook(book, req.isAdmin));
   } catch (err) {
     serverError(res, err);
   }

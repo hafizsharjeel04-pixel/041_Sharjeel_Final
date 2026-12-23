@@ -1,4 +1,4 @@
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
@@ -26,6 +26,7 @@ app.use(express.json());
 
 app.get('/', (req, res) => res.json({ message: 'Library Book Manager API is running' }));
 
+app.use('/api/auth', require('./routes/auth'));
 app.use('/api/books', require('./routes/books'));
 
 // Unknown route -> JSON 404

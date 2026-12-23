@@ -111,4 +111,4 @@ in Asia/Karachi time; fine = late days × Rs 50, calculated on every request and
 
 - No secret is stored in code; `.env` is git-ignored.
 - Write endpoints verify the JWT on the server; the hidden `/admin` URL is not the protection.
-- Tokens have no expiry by design. If one leaks, change `JWT_SECRET` on Render.
+- Tokens have no expiry by design. If one leaks, change `JWT_SECRET` in the backend Vercel project.

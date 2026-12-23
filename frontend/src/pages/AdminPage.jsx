@@ -12,6 +12,7 @@ import BookForm from '../components/BookForm.jsx';
 import IssueModal from '../components/IssueModal.jsx';
 import FineSlip from '../components/FineSlip.jsx';
 import LoginForm from '../components/LoginForm.jsx';
+import { PlusIcon, LogoutIcon } from '../components/Icons.jsx';
 
 // Slip shown BEFORE the librarian confirms a late extend/return (computed from the card data).
 function previewSlip(book, action) {
@@ -151,9 +152,16 @@ function Dashboard({ onLogout }) {
 
   return (
     <>
-      <Header availableCount={availableCount} loading={loading}>
-        <button className="btn btn-primary" onClick={() => setModal({ type: 'form' })}>Add Book</button>
-        <button className="btn" onClick={onLogout}>Logout</button>
+      <Header
+        availableCount={availableCount}
+        loading={loading}
+        stats={[
+          { label: 'Issued', value: books.length - availableCount },
+          { label: 'Late', value: books.filter((b) => !b.isAvailable && b.daysLate > 0).length, warn: true },
+        ]}
+      >
+        <button className="btn btn-accent" onClick={() => setModal({ type: 'form' })}><PlusIcon width={16} height={16} /> Add Book</button>
+        <button className="btn btn-ghost" onClick={onLogout}><LogoutIcon width={16} height={16} /> Logout</button>
       </Header>
       <main className="container">
         {notice && (
@@ -162,7 +170,14 @@ function Dashboard({ onLogout }) {
             <button className="icon-btn" aria-label="Dismiss" onClick={() => setNotice(null)}>×</button>
           </div>
         )}
-        <SearchFilter search={search} onSearch={setSearch} genre={genre} onGenre={setGenre} />
+        <SearchFilter
+          search={search}
+          onSearch={setSearch}
+          genre={genre}
+          onGenre={setGenre}
+          shown={visible.length}
+          total={loading || error ? null : books.length}
+        />
         <BookList
           books={visible}
           loading={loading}

@@ -33,7 +33,14 @@ export default function PublicPage() {
     <>
       <Header availableCount={availableCount} loading={loading} />
       <main className="container">
-        <SearchFilter search={search} onSearch={setSearch} genre={genre} onGenre={setGenre} />
+        <SearchFilter
+          search={search}
+          onSearch={setSearch}
+          genre={genre}
+          onGenre={setGenre}
+          shown={visible.length}
+          total={loading || error ? null : books.length}
+        />
         <BookList books={visible} loading={loading} error={error} onRetry={load} />
       </main>
     </>

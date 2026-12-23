@@ -4,9 +4,10 @@ import BookCard from './BookCard.jsx';
 export default function BookList({ books, loading, error, onRetry, admin = false, renderActions }) {
   if (loading) {
     return (
-      <p className="status" role="status">
-        Loading...
-      </p>
+      <div className="status" role="status">
+        <span className="spinner" />
+        <p>Loading...</p>
+      </div>
     );
   }
   if (error) {
@@ -21,7 +22,10 @@ export default function BookList({ books, loading, error, onRetry, admin = false
       </div>
     );
   }
-  if (books.length === 0) return <p className="status">No books found.</p>;
+  if (books.length === 0) return <div className="status">
+      <p className="status-big">No books found</p>
+      <p>Try a different search or genre.</p>
+    </div>;
   return (
     <div className="grid">
       {books.map((b) => (

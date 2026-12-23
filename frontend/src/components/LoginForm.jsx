@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { login, setToken } from '../api.js';
 import { LIBRARY_NAME } from '../constants.js';
 import Field from './Field.jsx';
+import { BookIcon } from './Icons.jsx';
 
 export default function LoginForm({ onLoggedIn }) {
   const [form, setForm] = useState({ email: '', password: '' });
@@ -32,8 +33,9 @@ export default function LoginForm({ onLoggedIn }) {
   return (
     <main className="login-wrap">
       <form className="login-card" onSubmit={submit} noValidate>
-        <h1 className="title">{LIBRARY_NAME}</h1>
-        <p className="muted">Librarian login</p>
+        <span className="brand-logo login-logo"><BookIcon width={28} height={28} /></span>
+        <h1 className="login-title">{LIBRARY_NAME}</h1>
+        <p className="muted login-sub">Librarian login</p>
         <Field label="Email" error={errors.email}>
           <input className="input" type="email" autoComplete="username" value={form.email} onChange={set('email')} />
         </Field>

@@ -7,7 +7,7 @@ late fine of **Rs 50 per day**. Visitors get a read-only public site; the librar
 | Layer | Tech | Hosting |
 |---|---|---|
 | `frontend/` | React (Vite) + React Router | Vercel |
-| `backend/` | Node.js + Express REST API | Render |
+| `backend/` | Node.js + Express REST API (serverless on Vercel) | Vercel (separate project) |
 | Database | MongoDB Atlas (Mongoose) | Atlas free cluster |
 
 Full requirements: `SRS.md.pdf`.
@@ -50,7 +50,7 @@ npm run dev                 # http://localhost:5173  (admin: /admin)
 
 | Variable | Purpose |
 |---|---|
-| `PORT` | Server port (Render sets it) |
+| `PORT` | Local server port (not needed on Vercel) |
 | `MONGODB_URI` | Atlas connection string |
 | `ADMIN_EMAIL` | Librarian login email |
 | `ADMIN_PASSWORD_HASH` | bcrypt hash from `npm run hash -- "password"` |
@@ -61,7 +61,7 @@ npm run dev                 # http://localhost:5173  (admin: /admin)
 
 | Variable | Purpose |
 |---|---|
-| `VITE_API_URL` | Backend URL (local or the live Render URL) |
+| `VITE_API_URL` | Backend URL (local or the live backend Vercel URL) |
 
 ## API
 
@@ -92,18 +92,20 @@ in Asia/Karachi time; fine = late days × Rs 50, calculated on every request and
 2. *Connect → Drivers* → copy the connection string, replace `<password>` and add the
    database name (e.g. `.../library?retryWrites=true&w=majority`). This is `MONGODB_URI`.
 
-### Backend on Render
-1. New → Web Service → connect the GitHub repo. **Root Directory: `backend`**.
-2. Build command `npm install`, start command `npm start`.
+### Backend on Vercel (project 1)
+1. Add New → Project → import the repo. **Root Directory: `backend`**. Framework preset: Other.
+2. Leave build/output settings empty. `backend/vercel.json` routes every request to `api/index.js`,
+   which exports the Express app (`app.listen` is only used locally by `server.js`).
 3. Environment variables: `MONGODB_URI`, `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `JWT_SECRET`,
-   `FRONTEND_URL` (the Vercel URL, no trailing slash). Render sets `PORT` itself.
-4. The free tier sleeps after 15 minutes; the first request can take about 50 seconds.
+   `FRONTEND_URL` (the frontend Vercel URL, no trailing slash).
+4. Deploy, then open the backend URL: it should show `{"message":"Library Book Manager API is running"}`.
+5. The MongoDB connection is cached across invocations (`backend/db.js`).
 
-### Frontend on Vercel
+### Frontend on Vercel (project 2)
 1. Add New → Project → import the repo. **Root Directory: `frontend`** (framework: Vite).
-2. Environment variable `VITE_API_URL` = the Render URL (no trailing slash).
+2. Environment variable `VITE_API_URL` = the backend Vercel URL (no trailing slash).
 3. `frontend/vercel.json` rewrites all paths to `index.html`, so refreshing `/admin` works.
-4. After the first deploy, put the final Vercel URL into `FRONTEND_URL` on Render.
+4. After the first deploy, put the final Vercel URL into `FRONTEND_URL` of the backend project and redeploy it.
 
 ## Security notes
 

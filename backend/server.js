@@ -26,7 +26,7 @@ app.use(express.json());
 
 app.get('/', (req, res) => res.json({ message: 'Library Book Manager API is running' }));
 
-// ROUTES-MOUNT
+app.use('/api/books', require('./routes/books'));
 
 // Unknown route -> JSON 404
 app.use((req, res) => res.status(404).json({ message: 'Route not found' }));

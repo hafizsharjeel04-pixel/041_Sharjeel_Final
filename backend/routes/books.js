@@ -2,7 +2,8 @@ const express = require('express');
 const mongoose = require('mongoose');
 const Book = require('../models/Book');
 const { serializeBook } = require('../utils/serialize');
-const { validateBookFields } = require('../utils/validate');
+const { validateBookFields, validateBorrower, validateDays } = require('../utils/validate');
+const { computeDueDate, computeLateDays, computeFine } = require('../utils/fine');
 
 const router = express.Router();
 
@@ -78,6 +79,108 @@ router.delete('/:id', async (req, res) => {
   }
 });
 
-// ROUTES-ISSUE
+const LIBRARY_NAME = 'Library Book Manager';
+
+// Fine slip data, built from the book BEFORE it is extended or returned.
+// Only produced when the book is late (late days >= 1).
+function buildSlip(book, action, now) {
+  const daysLate = computeLateDays(book.dueDate, now);
+  if (daysLate < 1) return null;
+  return {
+    libraryName: LIBRARY_NAME,
+    slipDate: now,
+    title: book.title,
+    borrowerName: book.borrowerName,
+    borrowerPhone: book.borrowerPhone,
+    issuedAt: book.issuedAt,
+    dueDate: book.dueDate,
+    daysLate,
+    fine: computeFine(daysLate),
+    action,
+  };
+}
+
+// PATCH /api/books/:id/issue - lend an available book
+router.patch('/:id/issue', async (req, res) => {
+  try {
+    if (badId(req.params.id)) return res.status(400).json({ message: 'Invalid book id' });
+    const b = validateBorrower(req.body);
+    const d = validateDays(req.body && req.body.days);
+    const errors = [...b.errors, ...d.errors];
+    if (errors.length) return res.status(400).json({ message: errors.join('. ') });
+    const book = await Book.findById(req.params.id);
+    if (!book) return res.status(404).json({ message: 'Book not found' });
+    if (!book.isAvailable) return res.status(400).json({ message: 'Book is already issued' });
+    const now = new Date();
+    // issuedAt and dueDate are set by the server, never taken from the client.
+    Object.assign(book, b.data, {
+      isAvailable: false,
+      issuedAt: now,
+      dueDate: computeDueDate(now, d.days),
+    });
+    await book.save();
+    res.status(200).json(serializeBook(book, now));
+  } catch (err) {
+    serverError(res, err);
+  }
+});
+
+// PATCH /api/books/:id/extend - new loan period counted from today
+router.patch('/:id/extend', async (req, res) => {
+  try {
+    if (badId(req.params.id)) return res.status(400).json({ message: 'Invalid book id' });
+    const d = validateDays(req.body && req.body.days);
+    if (d.errors.length) return res.status(400).json({ message: d.errors.join('. ') });
+    const book = await Book.findById(req.params.id);
+    if (!book) return res.status(404).json({ message: 'Book not found' });
+    if (book.isAvailable) return res.status(400).json({ message: 'Book is not issued' });
+    const now = new Date();
+    const slip = buildSlip(book, 'Extended', now);
+    book.dueDate = computeDueDate(now, d.days);
+    await book.save();
+    res.status(200).json({ ...serializeBook(book, now), slip });
+  } catch (err) {
+    serverError(res, err);
+  }
+});
+
+// PATCH /api/books/:id/return - book becomes available, borrower cleared
+router.patch('/:id/return', async (req, res) => {
+  try {
+    if (badId(req.params.id)) return res.status(400).json({ message: 'Invalid book id' });
+    const book = await Book.findById(req.params.id);
+    if (!book) return res.status(404).json({ message: 'Book not found' });
+    if (book.isAvailable) return res.status(400).json({ message: 'Book is not issued' });
+    const now = new Date();
+    const slip = buildSlip(book, 'Returned', now);
+    book.isAvailable = true;
+    book.borrowerName = undefined;
+    book.borrowerPhone = undefined;
+    book.issuedAt = undefined;
+    book.dueDate = undefined;
+    await book.save();
+    res.status(200).json({ ...serializeBook(book, now), slip });
+  } catch (err) {
+    serverError(res, err);
+  }
+});
+
+// PATCH /api/books/:id/borrower - fix name/phone; due date does not change
+router.patch('/:id/borrower', async (req, res) => {
+  try {
+    if (badId(req.params.id)) return res.status(400).json({ message: 'Invalid book id' });
+    const b = validateBorrower(req.body);
+    if (b.errors.length) return res.status(400).json({ message: b.errors.join('. ') });
+    const book = await Book.findById(req.params.id);
+    if (!book) return res.status(404).json({ message: 'Book not found' });
+    if (book.isAvailable) return res.status(400).json({ message: 'Book is not issued' });
+    Object.assign(book, b.data);
+    await book.save();
+    res.status(200).json(serializeBook(book));
+  } catch (err) {
+    serverError(res, err);
+  }
+});
+
 
 module.exports = router;
